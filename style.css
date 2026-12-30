@@ -100,6 +100,17 @@ body {
   pointer-events: auto;
 }
 
+.altitude { margin-bottom: 2vh; text-align: center; }
+.alt-value {
+  direction: ltr;
+  font-size: calc(var(--ring) * 0.1);
+  font-weight: 600;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+}
+#altUnit { font-size: 0.55em; font-weight: 400; color: var(--muted); }
+.alt-label { direction: rtl; font-size: 14px; color: var(--muted); }
+
 .status {
   margin-bottom: 3vh;
   font-size: 14px;

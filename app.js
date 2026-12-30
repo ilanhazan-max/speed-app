@@ -8,6 +8,8 @@ const rose = $('rose');
 const lettersG = $('letters');
 const speedEl = $('speed');
 const unitEl = $('unit');
+const altEl = $('alt');
+const altUnitEl = $('altUnit');
 const statusEl = $('status');
 
 const DEMO = new URLSearchParams(location.search).has('demo');
@@ -69,6 +71,7 @@ function el(name, attrs, parent) {
 const raw = { heading: null, beta: 0, gamma: 0 };
 const view = { heading: 0, beta: 0, gamma: 0 }; // smoothed
 let speedKmh = null;
+let altitudeM = null; // above mean sea level, smoothed
 let useMph = false;
 try { useMph = localStorage.getItem('unit') === 'mph'; } catch (_) {}
 
@@ -142,6 +145,27 @@ function haversine(p, q) {
   return 2 * R * Math.asin(Math.sqrt(s));
 }
 
+/* ---------- Altitude ---------- */
+
+// iOS reports altitude above mean sea level; other browsers follow the spec and
+// report height above the WGS84 ellipsoid, which needs the geoid correction.
+const IS_IOS = /iPad|iPhone|iPod/.test(navigator.userAgent) ||
+  (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+
+function updateAltitude(c) {
+  if (typeof c.altitude !== 'number' || Number.isNaN(c.altitude)) return; // keep the last known value
+  const msl = IS_IOS ? c.altitude : c.altitude - geoidHeight(c.latitude, c.longitude);
+  // GPS altitude is noisy: smooth it, but jump straight to a clearly different value.
+  altitudeM = altitudeM == null || Math.abs(msl - altitudeM) > 50 ? msl : altitudeM * 0.7 + msl * 0.3;
+}
+
+function renderAltitude() {
+  altUnitEl.textContent = useMph ? 'ft' : 'm';
+  if (altitudeM == null) { altEl.textContent = '--'; return; }
+  const v = Math.round(useMph ? altitudeM / 0.3048 : altitudeM);
+  altEl.textContent = v < 0 ? `\u2212${-v}` : String(v);
+}
+
 function onPosition(pos) {
   const c = pos.coords;
   let mps = (typeof c.speed === 'number' && !Number.isNaN(c.speed)) ? c.speed : null;
@@ -160,6 +184,8 @@ function onPosition(pos) {
   }
   statusEl.textContent = `GPS ±${Math.round(c.accuracy)} m`;
   renderSpeed();
+  updateAltitude(c);
+  renderAltitude();
 }
 
 function onPositionError(err) {
@@ -196,7 +222,9 @@ unitEl.addEventListener('click', () => {
   try { localStorage.setItem('unit', useMph ? 'mph' : 'kmh'); } catch (_) {}
   renderSpeed();
   unitEl.textContent = useMph ? 'mph' : 'km/h';
+  renderAltitude();
 });
+renderAltitude();
 
 /* ---------- Render loop ---------- */
 
@@ -239,6 +267,8 @@ function demoTick() {
   raw.gamma = Math.sin(demoT * 0.37) * 20;
   speedKmh = 48 + Math.sin(demoT * 0.2) * 12;
   renderSpeed();
+  altitudeM = 780 + Math.sin(demoT * 0.15) * 40;
+  renderAltitude();
   statusEl.textContent = 'מצב הדגמה';
 }
 
